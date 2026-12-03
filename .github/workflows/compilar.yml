@@ -59,10 +59,12 @@ jobs:
           EXE=dist/Rodillo; [ "$RUNNER_OS" = "Windows" ] && EXE=dist/Rodillo.exe
           "$EXE" --demo --no-navegador --port 8099 > salida.log 2>&1 &
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:8099/api/estado > /dev/null && break; sleep 1; done
-          curl -sf http://127.0.0.1:8099/api/estado | grep -q '"demo": true'
-          curl -sf http://127.0.0.1:8099/ | grep -q 'perfil-caja'
-          curl -sf http://127.0.0.1:8099/api/entrenos | grep -q 'sweet_spot_3x10'
-          curl -sf http://127.0.0.1:8099/api/rutas | grep -q 'puerto_de_ejemplo'
+          # sin tuberías: con pipefail, grep -q cortaría a curl (error 23) aunque la respuesta sea buena
+          comprobar() { curl -sf "http://127.0.0.1:8099$1" -o resp.txt; grep -q "$2" resp.txt || { echo "Falta '$2' en $1"; cat resp.txt; exit 1; }; }
+          comprobar /api/estado '"demo": true'
+          comprobar / 'perfil-caja'
+          comprobar /api/entrenos 'sweet_spot_3x10'
+          comprobar /api/rutas 'puerto_de_ejemplo'
           cat salida.log
           echo "Demo OK"
 
