@@ -1,0 +1,6 @@
+salidas/*
+!salidas/.gitkeep
+config.json
+__pycache__/
+*.pyc
+.claude/

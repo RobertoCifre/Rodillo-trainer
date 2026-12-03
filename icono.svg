@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="fondo" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1c2633"/>
+      <stop offset="1" stop-color="#0b0f14"/>
+    </linearGradient>
+  </defs>
+  <rect x="6" y="6" width="116" height="116" rx="26" fill="url(#fondo)"/>
+  <!-- barras de un entreno por intervalos, por zonas -->
+  <rect x="18" y="78" width="15" height="30" rx="3" fill="#3b82f6"/>
+  <rect x="36" y="46" width="15" height="62" rx="3" fill="#f97316"/>
+  <rect x="54" y="78" width="15" height="30" rx="3" fill="#3b82f6"/>
+  <rect x="72" y="36" width="15" height="72" rx="3" fill="#ef4444"/>
+  <rect x="90" y="64" width="20" height="44" rx="3" fill="#22c55e"/>
+  <!-- tu potencia -->
+  <polyline points="18,74 34,72 40,44 52,47 57,76 70,75 76,34 86,37 92,61 110,59"
+            fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- latido -->
+  <path d="M93 22 c-4-5-12-2-11 4 c1 5 11 11 11 11 s10-6 11-11 c1-6-7-9-11-4z" fill="#ff5470"/>
+</svg>

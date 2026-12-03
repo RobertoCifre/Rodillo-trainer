@@ -1,0 +1,4 @@
+nombre: Sweet spot 3x10
+10m 45-70%            # calentamiento progresivo
+3x(10m 90%, 5m 55%)
+10m 60-40%            # vuelta a la calma

@@ -1,0 +1,7 @@
+nombre: Prueba ERG (3 min)
+# Para comprobar que el rodillo se ajusta solo: cambios bruscos de vatios cada 30 s
+30s 100w
+30s 200w
+30s 120w
+30s 250w
+1m libre
