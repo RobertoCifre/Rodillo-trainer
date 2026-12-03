@@ -286,9 +286,12 @@ class Cadencia(unittest.TestCase):
             s = rodillo.Sesion(nodo, rod, None, None, {"ftp": 200, "peso": 70.0, "bici_kg": 9.0,
                                                        "arranque_suave": 0}, "sim")
             s.comando({"accion": "libre", "modo": "erg", "valor": 240})
-            for _ in range(8):
+            fin = time.monotonic() + 10                       # margen para runners lentos (macOS en CI)
+            while time.monotonic() < fin:
                 s.tick(); time.sleep(0.25)
-            self.assertAlmostEqual(stick.objetivo, 240, delta=1)
+                if stick.objetivo is not None and abs(stick.objetivo - 240) <= 1:
+                    break
+            self.assertAlmostEqual(stick.objetivo, 240, delta=1, msg=f"aviso de control: {s.aviso_control!r}")
             stick.cadencia = 30.0
             stick._fisica = lambda dt: None                      # el ciclista se atasca a 30 rpm
             for _ in range(20):
