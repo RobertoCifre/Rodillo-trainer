@@ -47,6 +47,7 @@ DIR_RUTAS = os.path.join(DIR_DATOS, "rutas")
 DIR_SALIDAS = os.path.join(DIR_DATOS, "salidas")
 DIR_WEB = os.path.join(DIR_RECURSOS, "web")
 FICHERO_CONFIG = os.path.join(DIR_DATOS, "config.json")
+ORDEN_DEMO = (os.path.basename(sys.executable) if EMPAQUETADO else "python3 rodillo.py") + " --demo"
 
 
 def preparar_datos(origen: str = DIR_RECURSOS, destino: str = DIR_DATOS) -> None:
@@ -1000,9 +1001,9 @@ def abrir_transporte(args):
         if sys.platform.startswith("linux") and not getattr(args, "usb", False):
             sys.exit("No encuentro el stick ANT+ (ningún /dev/ttyUSB* de Garmin/Dynastream, vendor 0fcf).\n"
                      "Enchúfalo y mira 'dmesg | tail' y 'ls -l /dev/ttyUSB*'.\n"
-                     "Para probar la app sin hardware: python3 rodillo.py --demo")
+                     "Para probar la app sin hardware: " + ORDEN_DEMO)
         sys.exit("No encuentro el stick ANT+ por USB (vendor 0fcf). Enchúfalo y vuelve a probar.\n"
-                 + AYUDA_PERMISO_USB + "\nPara probar la app sin hardware: python3 rodillo.py --demo")
+                 + AYUDA_PERMISO_USB + "\nPara probar la app sin hardware: " + ORDEN_DEMO)
     return transporte, desc
 
 
