@@ -17,6 +17,9 @@ import os
 import sys
 
 TOKENS = os.environ.get("GARMINTOKENS") or os.path.expanduser("~/.garminconnect")
+# Dentro del ejecutable empaquetado el login se hace con «<ejecutable> garmin-login»
+ORDEN_LOGIN = (os.path.basename(sys.executable) if getattr(sys, "frozen", False)
+               else "python3 rodillo.py") + " garmin-login"
 
 
 def salir(**d):
@@ -61,8 +64,7 @@ def main():
     try:
         g = cliente()
     except Exception as e:
-        salir(ok=False, error=f"Sin sesión válida de Garmin ({e}). Inicia sesión con: "
-                              "python3 rodillo.py garmin-login")
+        salir(ok=False, error=f"Sin sesión válida de Garmin ({e}). Inicia sesión con: {ORDEN_LOGIN}")
     if orden == "estado":
         salir(ok=True, nombre=g.get_full_name())
     elif orden == "perfil":

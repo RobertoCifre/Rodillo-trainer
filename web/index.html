@@ -941,7 +941,7 @@ async function pintarCuentas(refrescar) {
   let hg = `<div class="cuenta"><b>Garmin Connect</b> `;
   if (!g.disponible) hg += `<span class="mal">no disponible</span><div class="ayuda">${esc(g.error)}</div>`;
   else if (g.conectado) hg += `<span class="ok">✓ ${esc(g.nombre || "conectado")}</span>
-      <div class="fila"><button id="b-garmin-sync">Traer mis zonas de FC de Garmin</button></div>${chk("garmin", "Subir automáticamente al terminar")}
+      <div class="fila"><button id="b-garmin-sync">Traer mis zonas de FC y FTP de Garmin</button></div>${chk("garmin", "Subir automáticamente al terminar")}
       <div class="ayuda">Vía no oficial (la misma sesión que el MCP de Garmin). Se sube como importación: Garmin no la reenvía a Strava.</div>`;
   else hg += `<span class="mal">sin sesión</span><div class="ayuda">${esc(g.error)}<br>En una terminal: <code>python3 ~/console/rodillo/rodillo.py garmin-login</code></div>
       <div class="fila"><button id="b-garmin-ref">Volver a comprobar</button></div>`;
@@ -963,12 +963,15 @@ async function pintarCuentas(refrescar) {
   const on = (id, f) => { const el = document.getElementById(id); if (el) el.onclick = f; };
   on("b-garmin-ref", () => pintarCuentas(true));
   on("b-garmin-sync", async () => {
-    toast("Pidiendo tus zonas a Garmin…");
+    toast("Pidiendo tus zonas y tu FTP a Garmin…");
     const r = await cmd("garmin_sync");
     if (r && r.ok) {
       const z = r.zonas_fc;
-      toast(z ? `Zonas de FC guardadas (${z.origen}): ${z.suelos.join(" / ")} · máx ${z.max}` +
-        (r.ftp_garmin ? ` · FTP en Garmin: ${r.ftp_garmin} W (${r.ftp_fecha})` : "") : "Garmin no tiene zonas de FC guardadas", 8000);
+      const tz = z ? `Zonas de FC guardadas (${z.origen}): ${z.suelos.join(" / ")} · máx ${z.max}` : "Garmin no tiene zonas de FC guardadas";
+      const tf = r.ftp_garmin == null ? "Garmin no tiene FTP de ciclismo"
+        : r.ftp_anterior != null ? `FTP ${r.ftp_anterior} → ${r.ftp} W (Garmin, ${r.ftp_fecha})` : `FTP ${r.ftp} W, igual que en Garmin`;
+      toast(`${tz} · ${tf}`, 9000);
+      rellenarAjustes();
     }
   });
   on("b-strava-off", async () => { await cmd("strava_desconectar"); pintarCuentas(); });

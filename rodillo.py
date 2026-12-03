@@ -50,6 +50,20 @@ FICHERO_CONFIG = os.path.join(DIR_DATOS, "config.json")
 ORDEN_DEMO = (os.path.basename(sys.executable) if EMPAQUETADO else "python3 rodillo.py") + " --demo"
 
 
+def ftp_de_garmin(dato) -> dict:
+    """FTP de ciclismo que devuelve Garmin (dict o lista de dicts): vatios enteros si está entre 50 y 600 W."""
+    items = dato if isinstance(dato, list) else [dato]
+    items = [x for x in items if isinstance(x, dict) and x.get("functionalThresholdPower")]
+    items.sort(key=lambda x: str(x.get("calendarDate") or ""), reverse=True)    # el más reciente
+    if not items:
+        return {"vatios": None, "fecha": ""}
+    try:
+        w = int(round(float(items[0]["functionalThresholdPower"])))
+    except (TypeError, ValueError):
+        return {"vatios": None, "fecha": ""}
+    return {"vatios": w if 50 <= w <= 600 else None, "fecha": str(items[0].get("calendarDate") or "")[:10]}
+
+
 def preparar_datos(origen: str = DIR_RECURSOS, destino: str = DIR_DATOS) -> None:
     """Crea las carpetas de datos y copia los entrenos y rutas de ejemplo que falten (nunca pisa los tuyos)."""
     for sub in ("entrenos", "rutas", "salidas"):
@@ -785,14 +799,22 @@ class Conexiones:
                 if not p.get("ok"):
                     return {"error": p.get("error") or "Garmin no responde"}
                 z = zonas.zonas_fc_de_garmin(p.get("zonas_fc") or [])
-                ftp = p.get("ftp") if isinstance(p.get("ftp"), dict) else {}
+                ftp = ftp_de_garmin(p.get("ftp"))
+                anterior = None
                 with sesion.lock:
                     if z:
                         z["fecha"] = time.strftime("%Y-%m-%d")
                         sesion.cfg["zonas_fc"] = z
+                    if ftp["vatios"] is not None and ftp["vatios"] != sesion.cfg["ftp"]:
+                        anterior = sesion.cfg["ftp"]
+                        sesion.cfg["ftp"] = ftp["vatios"]
+                        if sesion.rodillo:
+                            sesion.rodillo.necesita_config = True
+                        sesion.version += 1                 # recalcula los vatios del entreno con el FTP nuevo
+                    if z or anterior is not None:
                         guardar_config(sesion.cfg)
-                return {"ok": True, "zonas_fc": z, "ftp_garmin": ftp.get("functionalThresholdPower"),
-                        "ftp_fecha": (ftp.get("calendarDate") or "")[:10]}
+                return {"ok": True, "zonas_fc": z, "ftp_garmin": ftp["vatios"], "ftp_fecha": ftp["fecha"],
+                        "ftp_anterior": anterior, "ftp": sesion.cfg["ftp"]}
             if a == "auto":
                 s = d.get("servicio")
                 if s not in ("garmin", "strava"):
@@ -1149,7 +1171,16 @@ def ejecutar(args):
         sesion.conexiones.subidor.esperar(90)   # que acaben las subidas en marcha
 
 
+def ayudante_garmin(argumentos: list[str]) -> None:
+    """Orden interna del ejecutable: hace de garmin_ayudante.py (que lleva garminconnect dentro)."""
+    import garmin_ayudante
+    sys.argv = [sys.argv[0], *argumentos]
+    garmin_ayudante.main()
+
+
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] == "garmin-ayudante":    # uso interno, no sale en --help
+        return ayudante_garmin(sys.argv[2:])
     ap = argparse.ArgumentParser(description="Rodillo ANT+ FE-C: potencia, FC y entrenos con ERG")
     ap.add_argument("orden", nargs="?", default="run", choices=["run", "scan", "garmin-login"],
                     help="run (por defecto) arranca la app; scan diagnostica qué emite cada aparato; "
@@ -1173,10 +1204,13 @@ def main():
         preparar_datos()
         print(f"Tus entrenos, rutas, sesiones y ajustes están en {DIR_DATOS}", flush=True)
     if args.orden == "garmin-login":
+        if EMPAQUETADO:
+            return ayudante_garmin(["login"])
         py = cuentas.buscar_python_garmin(leer_config().get("garmin_python"))
         if not py:
-            sys.exit("No encuentro la librería garminconnect (la instala el MCP de Garmin).")
-        os.execv(py, [py, "-I", cuentas.Garmin.AYUDANTE, "login"])
+            sys.exit("No encuentro la librería garminconnect: pip install garminconnect (Python 3.12+).")
+        import subprocess
+        sys.exit(subprocess.call([*cuentas.orden_ayudante(py), "login"]))
     if args.orden == "scan":
         escanear(args)
     else:

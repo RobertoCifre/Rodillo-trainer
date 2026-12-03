@@ -101,7 +101,7 @@ lo enchufas. Si se desenchufa a mitad de sesión, se reconecta solo al volver a 
 En las tarjetas de potencia y FC sale la zona con decimal, como en los Garmin: **Z2.5** = mitad de la
 zona 2 (se trunca: 2.97 sale como 2.9). Potencia: 7 zonas por % del FTP (55/76/91/106/121/151 %).
 FC: tus zonas de Garmin Connect (las de ciclismo si las tienes), que se traen con el botón
-«Traer mis zonas de FC de Garmin» y se guardan en `config.json`.
+«Traer mis zonas de FC y FTP de Garmin» (que también aplica tu FTP de ciclismo) y se guardan en `config.json`.
 
 ## Garmin Connect y Strava
 
@@ -113,9 +113,13 @@ Al guardar una sesión se crea un `.fit`; en el menú, «Sesiones guardadas» ti
   y pulsa «Conectar con Strava» **desde el portátil**. Credenciales y tokens van al llavero de GNOME
   (`secret-tool`; si no hay llavero, a `~/.config/rodillo/secretos.json` con permisos 600).
 - **Garmin Connect** (vía **no oficial**: Garmin no ofrece subida de actividades a particulares; su API
-  personal es de solo lectura). Usa la librería `garminconnect` que instala el MCP de Garmin y su sesión en
-  `~/.garminconnect`. Si caduca: `python3 rodillo.py garmin-login` (pide email, contraseña y código).
+  personal de 2026 es de solo lectura). Usa la librería `garminconnect`: los ejecutables de Releases ya la llevan;
+  desde el código hace falta Python 3.12+ y `pip install garminconnect` (o la del MCP de Garmin, que se busca sola).
+  Inicia sesión una vez en la terminal con `Rodillo garmin-login` (ejecutable) o `python3 rodillo.py garmin-login`:
+  pide email, contraseña y el código de verificación, y guarda la sesión en `~/.garminconnect`; tu contraseña no se
+  guarda. «Traer mis zonas de FC y FTP de Garmin» aplica tus zonas de FC y tu FTP de ciclismo de Garmin.
   Sube como «importación», que Garmin no reenvía a Strava, para no duplicar si también subes a Strava.
+  Como es una vía no oficial, puede dejar de funcionar si Garmin cambia su login (ya pasó en marzo de 2026).
 
 ## Uso desde la terminal
 

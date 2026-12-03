@@ -33,15 +33,12 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Instalar PyInstaller y pyusb
-        run: python -m pip install pyinstaller pyusb libusb-package
+      - name: Instalar PyInstaller, pyusb y garminconnect
+        # garminconnect: vía NO oficial de Garmin (necesita Python 3.12+); versión fijada y probada
+        run: python -m pip install pyinstaller pyusb libusb-package "garminconnect==0.3.21"
 
       - name: Tests
-        run: python -m unittest test_rodillo test_mejoras test_usb
-
-      - name: Tests de cuentas (solo Linux)
-        if: runner.os == 'Linux'
-        run: python -m unittest test_cuentas
+        run: python -m unittest test_rodillo test_mejoras test_usb test_cuentas
 
       - name: Empaquetar
         shell: bash
@@ -49,8 +46,8 @@ jobs:
           SEP=":"; [ "$RUNNER_OS" = "Windows" ] && SEP=";"
           python -m PyInstaller --noconfirm --clean --onefile --name Rodillo \
             --collect-all libusb_package --hidden-import usb.backend.libusb1 \
+            --collect-all garminconnect --collect-all curl_cffi --collect-all ua_generator \
             --add-data "web${SEP}web" --add-data "entrenos${SEP}entrenos" --add-data "rutas${SEP}rutas" \
-            --add-data "garmin_ayudante.py${SEP}." \
             rodillo.py
 
       - name: Probar el ejecutable en modo demo (sin hardware)
@@ -79,6 +76,16 @@ jobs:
           "$EXE" scan --usb > scan.log 2>&1 || true
           cat scan.log
           ! grep -qiE "Falta pyusb|no encuentra la librer" scan.log
+
+      - name: Probar que lleva garminconnect (sin credenciales)
+        shell: bash
+        run: |
+          EXE=dist/Rodillo; [ "$RUNNER_OS" = "Windows" ] && EXE=dist/Rodillo.exe
+          mkdir -p tokens-vacios
+          GARMINTOKENS="$PWD/tokens-vacios" "$EXE" garmin-ayudante estado > garmin.log 2>&1 || true
+          cat garmin.log
+          grep -q "Sin sesi" garmin.log                     # sin sesión: la librería ha cargado
+          ! grep -q "sin_libreria" garmin.log
 
       - name: Preparar el fichero
         shell: bash

@@ -1,6 +1,7 @@
 """Pruebas de zonas, Strava (contra un servidor falso), llavero, subidas y Garmin (sin red)."""
 import json
 import os
+import sys
 import tempfile
 import time
 import unittest
@@ -105,7 +106,8 @@ class Strava(unittest.TestCase):
         with open(os.path.join(self.tmp.name, "s.json")) as fh:
             guardado = json.load(fh)["strava"]
         self.assertEqual(guardado["refresh_token"], "ref1")
-        self.assertEqual(os.stat(os.path.join(self.tmp.name, "s.json")).st_mode & 0o777, 0o600)
+        if os.name == "posix":                                   # Windows no tiene permisos POSIX (chmod no aplica)
+            self.assertEqual(os.stat(os.path.join(self.tmp.name, "s.json")).st_mode & 0o777, 0o600)
 
     def test_sin_permiso_de_subir(self):
         self.s.configurar("12345", "x" * 40)
@@ -119,10 +121,8 @@ class Strava(unittest.TestCase):
         d = self.llavero.leer("strava")
         d["expires_at"] = 0                                      # caducado: debe renovarse
         self.llavero.guardar("strava", d)
-        with tempfile.NamedTemporaryFile(suffix=".fit") as f:
-            f.write(b"datos-fit")
-            f.flush()
-            r = self.s.subir(f.name, "Sweet spot", "Rodillo · 60 min")
+        fit_ = self.fit_temporal(b"datos-fit")                   # Windows no deja reabrir un NamedTemporaryFile
+        r = self.s.subir(fit_, "Sweet spot", "Rodillo · 60 min")
         self.assertEqual(r, {"ok": True, "id": 555, "url": "https://www.strava.com/activities/555"})
         post = [c for c in self.falso.llamadas if c[1].endswith("/uploads")][0]
         self.assertEqual(post[3]["Authorization"], "Bearer acc2")   # el token renovado
@@ -133,10 +133,15 @@ class Strava(unittest.TestCase):
     def test_duplicada(self):
         self.conectar()
         self.falso.error_subida = "x.fit duplicate of activity 4242"
-        with tempfile.NamedTemporaryFile(suffix=".fit") as f:
-            r = self.s.subir(f.name, "a", "b")
+        r = self.s.subir(self.fit_temporal(b""), "a", "b")
         self.assertTrue(r["ok"] and r["duplicada"])
         self.assertEqual(r["url"], "https://www.strava.com/activities/4242")
+
+    def fit_temporal(self, datos: bytes) -> str:
+        ruta = os.path.join(self.tmp.name, "sesion.fit")
+        with open(ruta, "wb") as f:
+            f.write(datos)
+        return ruta
 
     def test_desconectar(self):
         self.conectar()
@@ -197,6 +202,65 @@ class Demo(unittest.TestCase):
             r = con.comando({"accion": "subir", "servicio": "garmin", "archivo": "x.fit"}, None)
             self.assertIn("demo", r["error"])
 
+
+
+class FtpGarmin(unittest.TestCase):
+    def test_formatos(self):
+        f = rodillo.ftp_de_garmin
+        self.assertEqual(f({"functionalThresholdPower": 251.4, "calendarDate": "2026-11-02T00:00:00"}),
+                         {"vatios": 251, "fecha": "2026-11-02"})
+        lista = [{"functionalThresholdPower": 230, "calendarDate": "2026-05-01"},
+                 {"functionalThresholdPower": 245, "calendarDate": "2026-10-01"}]
+        self.assertEqual(f(lista)["vatios"], 245)                  # el más reciente
+        for malo in (None, {}, [], {"functionalThresholdPower": 20}, {"functionalThresholdPower": "x"}):
+            self.assertIsNone(f(malo)["vatios"], malo)
+
+    def test_sync_aplica_ftp_y_zonas(self):
+        import threading
+        from types import SimpleNamespace
+        from unittest import mock
+
+        class GarminFalso:
+            def perfil(self):
+                return {"ok": True, "zonas_fc": [], "ftp": {"functionalThresholdPower": 262, "calendarDate": "2026-11-20"}}
+
+        ses = SimpleNamespace(lock=threading.Lock(), cfg={"ftp": 220}, rodillo=None, version=3)
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(rodillo, "guardar_config") as guardar:
+            con = rodillo.Conexiones({}, 8088, garmin=GarminFalso(),
+                                     llavero=cuentas.Llavero(os.path.join(d, "s.json"), usar_secret_tool=False))
+            r = con.comando({"accion": "garmin_sync"}, ses)
+        self.assertEqual((r["ftp_anterior"], r["ftp"], r["ftp_fecha"]), (220, 262, "2026-11-20"))
+        self.assertEqual(ses.cfg["ftp"], 262)
+        self.assertEqual(ses.version, 4)                              # el entreno se recalcula con el FTP nuevo
+        guardar.assert_called_once()
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(rodillo, "guardar_config") as guardar:
+            con = rodillo.Conexiones({}, 8088, garmin=GarminFalso(),
+                                     llavero=cuentas.Llavero(os.path.join(d, "s.json"), usar_secret_tool=False))
+            r = con.comando({"accion": "garmin_sync"}, ses)       # mismo FTP: no cambia nada
+        self.assertIsNone(r["ftp_anterior"])
+        guardar.assert_not_called()
+
+
+class Ayudante(unittest.TestCase):
+    def test_orden_desde_codigo_y_empaquetado(self):
+        from unittest import mock
+        self.assertEqual(cuentas.orden_ayudante("/usr/bin/python3"), ["/usr/bin/python3", "-I", cuentas.Garmin.AYUDANTE])
+        with mock.patch.object(cuentas, "EMPAQUETADO", True):
+            self.assertEqual(cuentas.buscar_python_garmin(), sys.executable)
+            self.assertEqual(cuentas.orden_ayudante(sys.executable), [sys.executable, "garmin-ayudante"])
+
+    def test_busca_el_python_del_mcp_en_windows(self):
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as d:
+            raiz = os.path.join(d, "uv", "cache", "archive-v0", "abc")
+            os.makedirs(os.path.join(raiz, "Lib", "site-packages", "garminconnect"))
+            os.makedirs(os.path.join(raiz, "Scripts"))
+            open(os.path.join(raiz, "Lib", "site-packages", "garminconnect", "__init__.py"), "w").close()
+            open(os.path.join(raiz, "Scripts", "python.exe"), "w").close()
+            with mock.patch.dict(os.environ, {"LOCALAPPDATA": d}), \
+                    mock.patch("importlib.util.find_spec", return_value=None):
+                self.assertEqual(os.path.normcase(cuentas.buscar_python_garmin()),
+                                 os.path.normcase(os.path.join(raiz, "Scripts", "python.exe")))
 
 if __name__ == "__main__":
     unittest.main()

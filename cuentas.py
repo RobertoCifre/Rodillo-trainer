@@ -247,24 +247,49 @@ class Strava:
 
 
 # ======================================================================================
+EMPAQUETADO = bool(getattr(sys, "frozen", False))   # ejecutable de PyInstaller: lleva garminconnect dentro
+
+
 def buscar_python_garmin(preferido: str | None = None) -> str | None:
-    """Python que tenga la librería garminconnect (la del MCP de Garmin, instalada por uv)."""
+    """Python que tenga la librería garminconnect (Python 3.12+).
+
+    Empaquetado: el propio ejecutable (orden interna «garmin-ayudante»). Desde el código: el Python indicado
+    en config.json, el que ejecuta Rodillo si la tiene, o el del MCP de Garmin instalado por uv (Linux/Mac/Windows).
+    """
+    if EMPAQUETADO:
+        return sys.executable
     if preferido and os.path.exists(preferido):
         return preferido
-    candidatos = glob.glob(os.path.expanduser(
-        "~/.cache/uv/archive-v0/*/lib/python3*/site-packages/garminconnect/__init__.py"))
-    candidatos.sort(key=os.path.getmtime, reverse=True)
-    for c in candidatos:
-        py = c.split("/lib/python")[0] + "/bin/python"
-        if os.path.exists(py):
-            return py
     try:
         import importlib.util
         if importlib.util.find_spec("garminconnect"):
             return sys.executable
     except (ImportError, ValueError):
         pass
+    patrones = [  # (fichero de la librería, carpeta y nombre del python respecto a la raíz del entorno)
+        ("~/.cache/uv/archive-v0/*/lib/python3*/site-packages/garminconnect/__init__.py", ("bin", "python")),
+        (os.path.join(os.environ.get("LOCALAPPDATA", "~/AppData/Local"),
+                      "uv/cache/archive-v0/*/Lib/site-packages/garminconnect/__init__.py"), ("Scripts", "python.exe")),
+    ]
+    candidatos = []
+    for patron, salto in patrones:
+        for c in glob.glob(os.path.expanduser(patron)):
+            sp = os.path.dirname(os.path.dirname(os.path.abspath(c)))      # .../site-packages
+            lib = os.path.dirname(sp)                                      # .../lib/python3.x  o  .../Lib
+            if os.path.basename(lib).lower().startswith("python"):
+                lib = os.path.dirname(lib)                                 # .../lib
+            candidatos.append((os.path.getmtime(c), os.path.join(os.path.dirname(lib), *salto)))
+    for _, py in sorted(candidatos, reverse=True):
+        if os.path.exists(py):
+            return py
     return None
+
+
+def orden_ayudante(py: str) -> list[str]:
+    """Cómo lanzar el ayudante de Garmin: el ejecutable empaquetado lo lleva dentro; si no, garmin_ayudante.py."""
+    if EMPAQUETADO and py == sys.executable:
+        return [py, "garmin-ayudante"]
+    return [py, "-I", Garmin.AYUDANTE]
 
 
 class Garmin:
@@ -282,9 +307,10 @@ class Garmin:
         py = self.python()
         if not py:
             return {"ok": False, "sin_libreria": True,
-                    "error": "No encuentro la librería garminconnect (la instala el MCP de Garmin)."}
+                    "error": "No encuentro la librería garminconnect: pip install garminconnect (Python 3.12+), "
+                             "o usa el ejecutable de Releases, que ya la lleva."}
         try:
-            r = self.ejecutar([py, "-I", self.AYUDANTE, *args], capture_output=True, text=True, timeout=espera)
+            r = self.ejecutar([*orden_ayudante(py), *args], capture_output=True, text=True, timeout=espera)
         except subprocess.TimeoutExpired:
             return {"ok": False, "error": "Garmin no responde (tiempo agotado)."}
         lineas = [x for x in (r.stdout or "").strip().splitlines() if x.startswith("{")]
