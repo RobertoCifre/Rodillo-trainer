@@ -10,6 +10,21 @@ Programa sencillo para entrenar en el rodillo inteligente desde el portátil:
 - **Grabación**: al terminar guarda `.tcx` (para subir a Garmin Connect o Strava) y `.csv` en `salidas/`.
 - Solo usa la **biblioteca estándar de Python** (nada que instalar). La interfaz es una página web local.
 
+## Descargar el ejecutable (sin instalar Python)
+
+En [Releases](https://github.com/RobertoCifre/Rodillo-trainer/releases) hay un ejecutable por sistema, generado por
+GitHub Actions (`.github/workflows/compilar.yml`) a partir de este código. No están firmados, así que el sistema avisa:
+
+- **Windows** (`Rodillo-windows-x64.exe`): SmartScreen → «Más información» → «Ejecutar de todas formas».
+  El stick necesita una vez el driver WinUSB con Zadig (ver más abajo).
+- **macOS** (`Rodillo-macos-arm64`, Mac con chip Apple): `chmod +x Rodillo-macos-arm64` y
+  `xattr -d com.apple.quarantine Rodillo-macos-arm64`; se abre desde el Terminal.
+- **Linux** (`Rodillo-linux-x64`): `chmod +x Rodillo-linux-x64` y tu usuario en el grupo `dialout`.
+
+El ejecutable acepta las mismas opciones que `rodillo.py` (`--demo`, `scan`, `--ftp`…) y guarda tus entrenos, rutas,
+sesiones y ajustes en la carpeta `Rodillo` de tu usuario (`C:\Users\<tú>\Rodillo` en Windows, `~/Rodillo` en Mac y Linux).
+Los ejecutables solo se prueban en modo demo y sin stick; con el stick real están **sin probar**.
+
 ## Requisitos
 
 - Stick USB ANT+ de Garmin/Dynastream. En Linux aparece como `/dev/ttyUSB0` (driver `usb_serial_simple`).

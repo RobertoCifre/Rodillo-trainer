@@ -15,6 +15,7 @@ import argparse
 import json
 import logging
 import os
+import shutil
 import signal
 import sys
 import threading
@@ -36,11 +37,32 @@ import rutas
 import zonas
 
 DIR = os.path.dirname(os.path.abspath(__file__))
-DIR_ENTRENOS = os.path.join(DIR, "entrenos")
-DIR_RUTAS = os.path.join(DIR, "rutas")
-DIR_SALIDAS = os.path.join(DIR, "salidas")
-DIR_WEB = os.path.join(DIR, "web")
-FICHERO_CONFIG = os.path.join(DIR, "config.json")
+# Empaquetado con PyInstaller (Windows .exe, macOS, Linux): la web y los ejemplos van dentro del ejecutable
+# (sys._MEIPASS, carpeta temporal que se borra al salir) y tus datos en ~/Rodillo para que no se pierdan.
+EMPAQUETADO = bool(getattr(sys, "frozen", False))
+DIR_RECURSOS = getattr(sys, "_MEIPASS", DIR)
+DIR_DATOS = os.path.join(os.path.expanduser("~"), "Rodillo") if EMPAQUETADO else DIR
+DIR_ENTRENOS = os.path.join(DIR_DATOS, "entrenos")
+DIR_RUTAS = os.path.join(DIR_DATOS, "rutas")
+DIR_SALIDAS = os.path.join(DIR_DATOS, "salidas")
+DIR_WEB = os.path.join(DIR_RECURSOS, "web")
+FICHERO_CONFIG = os.path.join(DIR_DATOS, "config.json")
+
+
+def preparar_datos(origen: str = DIR_RECURSOS, destino: str = DIR_DATOS) -> None:
+    """Crea las carpetas de datos y copia los entrenos y rutas de ejemplo que falten (nunca pisa los tuyos)."""
+    for sub in ("entrenos", "rutas", "salidas"):
+        os.makedirs(os.path.join(destino, sub), exist_ok=True)
+    if os.path.abspath(origen) == os.path.abspath(destino):
+        return
+    for sub in ("entrenos", "rutas"):
+        carpeta = os.path.join(origen, sub)
+        if not os.path.isdir(carpeta):
+            continue
+        for nombre in os.listdir(carpeta):
+            dst = os.path.join(destino, sub, nombre)
+            if not os.path.exists(dst):
+                shutil.copy2(os.path.join(carpeta, nombre), dst)
 CONFIG_DEFECTO = {"ftp": 220, "peso": 75.0, "bici_kg": 9.0, "zonas_fc": None,
                   "auto_garmin": False, "auto_strava": False, "garmin_python": None,
                   "proteccion_cadencia": True, "dificultad": 50, "arranque_suave": 5}
@@ -1146,6 +1168,9 @@ def main():
     args = ap.parse_args()
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO,
                         format="%(asctime)s %(name)s %(levelname)s %(message)s", datefmt="%H:%M:%S")
+    if EMPAQUETADO:
+        preparar_datos()
+        print(f"Tus entrenos, rutas, sesiones y ajustes están en {DIR_DATOS}", flush=True)
     if args.orden == "garmin-login":
         py = cuentas.buscar_python_garmin(leer_config().get("garmin_python"))
         if not py:

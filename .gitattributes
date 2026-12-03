@@ -1,0 +1,4 @@
+# Finales de línea LF en el repo (también al clonar en Windows)
+* text=auto eol=lf
+# Ejemplo .erg que ya venía con CRLF: se guarda tal cual
+*.erg -text

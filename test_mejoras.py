@@ -299,5 +299,22 @@ class Cadencia(unittest.TestCase):
             nodo.cerrar()
 
 
+class DatosEmpaquetado(unittest.TestCase):
+    def test_copia_ejemplos_sin_pisar(self):
+        with tempfile.TemporaryDirectory() as origen, tempfile.TemporaryDirectory() as destino:
+            for sub, nombre in (("entrenos", "a.txt"), ("rutas", "r.gpx"), ("entrenos", "mio.txt")):
+                os.makedirs(os.path.join(origen, sub), exist_ok=True)
+                with open(os.path.join(origen, sub, nombre), "w", encoding="utf-8") as f:
+                    f.write("ejemplo")
+            os.makedirs(os.path.join(destino, "entrenos"))
+            with open(os.path.join(destino, "entrenos", "mio.txt"), "w", encoding="utf-8") as f:
+                f.write("el mío")
+            rodillo.preparar_datos(origen, destino)
+            self.assertTrue(os.path.isfile(os.path.join(destino, "entrenos", "a.txt")))
+            self.assertTrue(os.path.isfile(os.path.join(destino, "rutas", "r.gpx")))
+            self.assertTrue(os.path.isdir(os.path.join(destino, "salidas")))
+            with open(os.path.join(destino, "entrenos", "mio.txt"), encoding="utf-8") as f:
+                self.assertEqual(f.read(), "el mío")
+
 if __name__ == "__main__":
     unittest.main()
