@@ -58,7 +58,11 @@ jobs:
         run: |
           EXE=dist/Rodillo; [ "$RUNNER_OS" = "Windows" ] && EXE=dist/Rodillo.exe
           "$EXE" --demo --no-navegador --port 8099 > salida.log 2>&1 &
-          for i in $(seq 1 60); do curl -sf http://127.0.0.1:8099/api/estado > /dev/null && break; sleep 1; done
+          # espera a que el servidor responda y haya enganchado el stick simulado (al principio dice "buscando stick")
+          for i in $(seq 1 60); do
+            curl -sf http://127.0.0.1:8099/api/estado -o resp.txt 2>/dev/null && grep -q '"demo": true' resp.txt && break
+            sleep 1
+          done
           # sin tuberías: con pipefail, grep -q cortaría a curl (error 23) aunque la respuesta sea buena
           comprobar() { curl -sf "http://127.0.0.1:8099$1" -o resp.txt; grep -q "$2" resp.txt || { echo "Falta '$2' en $1"; cat resp.txt; exit 1; }; }
           comprobar /api/estado '"demo": true'
